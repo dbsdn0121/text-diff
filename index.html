@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문단 비교</title>
+<meta name="claude:search" content="A side-by-side text comparison page. Paste one paragraph on the left and another on the right, and the right side highlights the words or characters that differ from the left. Similar to a diff checker or text compare tool, with word or character mode and an option to show deleted text.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;800&family=Noto+Sans+KR:wght@400;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123341);--ink:light-dark(#13242e,#e6eef0);--soft:light-dark(#4b5d66,#9fb3bb);--line:light-dark(#d9d6c4,#24414e);--panel:light-dark(#ffffff,#11262f);--brown:light-dark(#a8551b,#e39a62);--mag:#d6127e;--add:light-dark(#fbd3e8,#5a1037);--del:light-dark(#f1dfcf,#3e2716)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Overpass,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Overpass,"Noto Sans KR",sans-serif;font-weight:800;line-height:1.1;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);padding:28px 16px 24px}
+.wrap{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(32px,5vw,46px)}
+header p{margin:8px 0 0;color:var(--soft);max-width:60ch}
+</style>
+<header><div class="wrap">
+<h1>두 문단, 어디가 다를까</h1>
+<p>왼쪽에 원래 문단, 오른쪽에 비교할 문단을 넣으면 오른쪽에서 달라진 부분이 바로 표시됩니다.</p>
+</div></header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:16px;max-width:1240px;margin:0 auto}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:0 16px;min-height:44px;cursor:pointer;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--mag)}
+.act{border:2px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;min-height:44px;cursor:pointer}
+.act:hover{border-color:var(--ink)}
+.stats{margin-inline-start:auto;display:flex;gap:14px;flex-wrap:wrap;font-weight:800}
+.stats span{display:inline-flex;gap:6px;align-items:center}
+.dot{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+<div class="bar">
+  <div class="seg" role="group" aria-label="비교 단위">
+    <button id="mWord" aria-pressed="true">단어 단위</button>
+    <button id="mChar" aria-pressed="false">글자 단위</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="showDel" checked> 삭제된 부분도 표시</label>
+  <button class="act" id="swap">좌우 바꾸기</button>
+  <button class="act" id="clear">모두 지우기</button>
+  <div class="stats" aria-live="polite">
+    <span><i class="dot" style="background:var(--mag)"></i>추가 <b id="nAdd">0</b></span>
+    <span><i class="dot" style="background:var(--brown)"></i>삭제 <b id="nDel">0</b></span>
+    <span id="same"></span>
+  </div>
+</div>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:12px}
+.col h2{font-size:20px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.col h2 small{font:400 14px/1 inherit;color:var(--soft)}
+textarea{width:100%;min-height:200px;resize:vertical;border:2px solid var(--line);border-radius:12px;background:var(--panel);padding:14px;font-size:16px;line-height:1.7}
+textarea:focus{border-color:var(--ink)}
+.result{flex:1;min-height:240px;border:2px solid var(--ink);border-radius:12px;background:var(--panel);padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85}
+.result .empty{color:var(--soft)}
+ins{background:var(--add);color:inherit;text-decoration:none;border-bottom:2px solid var(--mag);border-radius:3px;padding:0 1px}
+del{background:var(--del);color:var(--brown);text-decoration:line-through;text-decoration-color:var(--brown);border-radius:3px;padding:0 1px}
+.hideDel del{display:none}
+.left-view{border-color:var(--line)}
+.left-view mark{background:var(--del);color:inherit;border-bottom:2px solid var(--brown);border-radius:3px}
+.note{font-size:13px;color:var(--soft);margin:0}
+</style>
+<main>
+  <section class="col">
+    <h2>왼쪽 문단 <small id="cL">0자</small></h2>
+    <textarea id="left" aria-label="왼쪽 문단" spellcheck="false">오늘 회의에서는 다음 분기 마케팅 예산을 논의했습니다. 팀장님은 온라인 광고 비중을 30%로 늘리자고 제안했고, 대부분의 팀원이 찬성했습니다. 최종 결정은 다음 주 월요일에 내리기로 했습니다.</textarea>
+    <p class="note">위 두 문단은 예시입니다. 지우고 직접 붙여 넣어 보세요.</p>
+  </section>
+  <section class="col">
+    <h2>오른쪽 문단 <small id="cR">0자</small></h2>
+    <textarea id="right" aria-label="오른쪽 문단" spellcheck="false">오늘 회의에서는 다음 분기 마케팅 예산을 검토했습니다. 팀장님은 온라인 광고 비중을 40%로 늘리자고 제안했고, 모든 팀원이 찬성했습니다. 최종 결정은 다음 주 수요일에 내리기로 했습니다.</textarea>
+    <h2>오른쪽 기준 비교 결과</h2>
+    <div class="result" id="out" aria-live="polite"></div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const L=$('left'),R=$('right'),out=$('out');
+let mode='word';
+try{const s=JSON.parse(localStorage.getItem('diffPrefs')||'{}');if(s.mode)mode=s.mode;if(s.showDel===false)$('showDel').checked=false}catch(e){}
+
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tokenize=(s,m)=>m==='char'?Array.from(s):(s.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu)||[]);
+
+function diff(a,b){
+  let p=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;
+  let s=0;while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s])s++;
+  const A=a.slice(p,a.length-s),B=b.slice(p,b.length-s),n=A.length,m=B.length;
+  const ops=[];
+  for(let i=0;i<p;i++)ops.push(['=',a[i]]);
+  if(n*m>2e7){A.forEach(t=>ops.push(['-',t]));B.forEach(t=>ops.push(['+',t]))}
+  else{
+    const W=m+1,T=new Uint32Array((n+1)*W);
+    for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+      T[i*W+j]=A[i]===B[j]?T[(i+1)*W+j+1]+1:Math.max(T[(i+1)*W+j],T[i*W+j+1]);
+    let i=0,j=0;
+    while(i<n&&j<m){
+      if(A[i]===B[j]){ops.push(['=',A[i]]);i++;j++}
+      else if(T[(i+1)*W+j]>=T[i*W+j+1])ops.push(['-',A[i++]]);
+      else ops.push(['+',B[j++]]);
+    }
+    while(i<n)ops.push(['-',A[i++]]);
+    while(j<m)ops.push(['+',B[j++]]);
+  }
+  for(let i=a.length-s;i<a.length;i++)ops.push(['=',a[i]]);
+  return ops;
+}
+
+// 공백만 사이에 낀 변경을 하나로 묶어 읽기 쉽게
+function group(ops){
+  const g=[];
+  for(const [o,t] of ops){
+    const last=g[g.length-1];
+    if(last&&last.o===o)last.t+=t;else g.push({o,t});
+  }
+  // 삭제/추가 사이의 짧은 공백 동일 구간을 흡수
+  for(let k=1;k<g.length-1;k++){
+    if(g[k].o==='='&&/^\s+$/.test(g[k].t)&&g[k-1].o!=='='&&g[k+1].o!=='='){
+      g.splice(k,1,{o:'-',t:g[k].t},{o:'+',t:g[k].t});k++;
+    }
+  }
+  // 연속된 - / + 를 각각 모아서 '삭제 → 추가' 순서로
+  const r=[];let d='',a='';
+  const flush=()=>{if(d)r.push({o:'-',t:d});if(a)r.push({o:'+',t:a});d=a=''};
+  for(const x of g){if(x.o==='-')d+=x.t;else if(x.o==='+')a+=x.t;else{flush();r.push(x)}}
+  flush();return r;
+}
+
+function run(){
+  const a=L.value,b=R.value;
+  $('cL').textContent=a.length.toLocaleString()+'자';
+  $('cR').textContent=b.length.toLocaleString()+'자';
+  if(!a&&!b){out.innerHTML='<span class="empty">양쪽에 문단을 넣으면 여기에 결과가 나옵니다.</span>';$('nAdd').textContent=$('nDel').textContent='0';$('same').textContent='';return}
+  const g=group(diff(tokenize(a,mode),tokenize(b,mode)));
+  let nA=0,nD=0;
+  out.innerHTML=g.map(x=>{
+    if(x.o==='+'){if(x.t.trim())nA++;return'<ins title="오른쪽에만 있음">'+esc(x.t)+'</ins>'}
+    if(x.o==='-'){if(x.t.trim())nD++;return'<del title="왼쪽에만 있음">'+esc(x.t)+'</del>'}
+    return esc(x.t);
+  }).join('')||'<span class="empty">오른쪽 문단이 비어 있습니다.</span>';
+  $('nAdd').textContent=nA;$('nDel').textContent=nD;
+  $('same').textContent=(!nA&&!nD)?'✓ 두 문단이 같습니다':'';
+}
+
+function setMode(m){
+  mode=m;$('mWord').setAttribute('aria-pressed',m==='word');$('mChar').setAttribute('aria-pressed',m==='char');save();run();
+}
+function save(){try{localStorage.setItem('diffPrefs',JSON.stringify({mode,showDel:$('showDel').checked}))}catch(e){}}
+function applyDel(){out.classList.toggle('hideDel',!$('showDel').checked)}
+
+let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(run,120)};
+L.addEventListener('input',later);R.addEventListener('input',later);
+$('mWord').addEventListener('click',()=>setMode('word'));
+$('mChar').addEventListener('click',()=>setMode('char'));
+$('showDel').addEventListener('change',()=>{applyDel();save()});
+$('swap').addEventListener('click',()=>{const t=L.value;L.value=R.value;R.value=t;run()});
+$('clear').addEventListener('click',()=>{L.value='';R.value='';run();L.focus()});
+
+setMode(mode);applyDel();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('textarea').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
